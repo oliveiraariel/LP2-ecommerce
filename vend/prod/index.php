@@ -2,8 +2,20 @@
 include("../config.inc.php");
 include("../session.php");
 validaSessao();
+
+// O vendedor e identificado exclusivamente pela sessao autenticada.
+$vendedor_id = filter_var(
+    $_SESSION["CONTA_ID"],
+    FILTER_VALIDATE_INT,
+    ["options" => ["min_range" => 1]]
+);
+if ($vendedor_id === false || $vendedor_id === null) {
+    header("Location: /sistema/vend/login.php");
+    exit;
+}
+
 include("../../layout/header.php");
-include("../menu.php")
+include("../menu.php");
 ?>
 
 <br><br>PRODUTOS<br><br>
@@ -15,8 +27,12 @@ include("../menu.php")
     $sql = "SELECT prod.nome, prod.preco, prod.id, categoria.categoria
             FROM prod
             LEFT JOIN categoria ON prod.categoria_id = categoria.categoria_id
+            WHERE prod.vendedor_id = ?
             ORDER BY prod.nome";
-    $result = mysqli_query($link, $sql); 
+    $stmt = mysqli_prepare($link, $sql);
+    mysqli_stmt_bind_param($stmt, "i", $vendedor_id);
+    mysqli_stmt_execute($stmt);
+    $result = mysqli_stmt_get_result($stmt);
     echo "<br><br>";
     echo "<table border='1px'>";
         echo "<tr>";
@@ -55,7 +71,9 @@ include("../menu.php")
             </td>
             <?php
     }
-echo "</table>";
+    mysqli_stmt_close($stmt);
+    mysqli_close($link);
+    echo "</table>";
 ?>
 
 

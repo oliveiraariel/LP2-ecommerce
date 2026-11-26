@@ -127,3 +127,35 @@ A versão inicial do projeto é identificada pelo commit `03e3a8242bf018e514dea2
 As funcionalidades de categorias foram desenvolvidas na branch `feat/categorias`. A integração à `main` deve ocorrer somente após revisão e autorização do responsável, mantendo a versão original recuperável por commit ou tag. A exclusão da branch de desenvolvimento, quando autorizada, deve ocorrer apenas depois da confirmação do merge e da atualização local.
 
 As regras para trabalhos posteriores e para agentes de IA estão em [`AGENTS.md`](AGENTS.md).
+
+## Funcionalidade multivendedor
+
+O sistema permite que múltiplos vendedores utilizem a mesma aplicação,
+mantendo o gerenciamento individualizado de seus produtos.
+
+### Regras de negócio
+
+- Cada produto pertence obrigatoriamente a um vendedor.
+- O vendedor visualiza somente seus próprios produtos na área administrativa.
+- O cadastro associa automaticamente o produto ao vendedor autenticado.
+- A edição e a exclusão são restritas ao proprietário do produto.
+- As restrições são aplicadas no backend PHP e nas consultas SQL.
+- Os compradores podem visualizar os produtos de todos os vendedores.
+- As categorias permanecem compartilhadas entre os vendedores.
+
+### Banco de dados
+
+A tabela `prod` possui a coluna obrigatória `vendedor_id`,
+referenciando a chave primária `id` da tabela `account`.
+
+O relacionamento entre vendedor e produto é de 1:N.
+
+### Scripts SQL
+
+- `banco/04_migracao_vendedor_obrigatorio.sql`: migração do banco anterior.
+- `banco/05_criacao_completa_sistema.sql`: criação completa do banco.
+- `banco/sistema_estrutura.sql`: estrutura atualizada do banco.
+
+ATENÇÃO: o script de migração exclui os produtos anteriormente
+cadastrados, preservando as contas e categorias. Faça um backup
+antes de executá-lo.

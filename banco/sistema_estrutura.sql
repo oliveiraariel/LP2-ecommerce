@@ -1,118 +1,74 @@
--- phpMyAdmin SQL Dump
--- version 5.2.1
--- https://www.phpmyadmin.net/
---
--- Host: localhost
--- Tempo de geração: 09/10/2026 às 05:00
--- Versão do servidor: 10.4.32-MariaDB
--- Versão do PHP: 8.2.12
+-- ============================================================
+-- LP2-ecommerce | CRIACAO COMPLETA DO BANCO DE DADOS
+-- Versao: categorias + produtos vinculados obrigatoriamente
+--         ao vendedor autenticado
+-- Compatibilidade: MySQL / MariaDB (XAMPP)
+-- ============================================================
+-- ATENCAO:
+--   * Execute APENAS para criar um banco novo, ainda inexistente.
+--   * Nao execute sobre o banco 'sistema' que ja esteja em uso.
+--   * Este arquivo NAO migra dados e NAO exclui tabelas existentes.
+--   * Nenhuma conta, senha, categoria ou produto e inserido.
+--   * O codigo PHP tambem precisara ser adaptado para preencher
+--     `prod`.`vendedor_id` com o ID da sessao do vendedor.
+-- ============================================================
 
-SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
-START TRANSACTION;
-SET time_zone = "+00:00";
+-- 1. Criar o banco novo.
+-- Sem IF NOT EXISTS: interromper com erro se ja houver um banco
+-- chamado `sistema`, evitando confundir criacao e migracao.
+CREATE DATABASE `sistema`
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_general_ci;
 
+USE `sistema`;
 
-/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;
-/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;
-/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;
-/*!40101 SET NAMES utf8mb4 */;
-
---
--- Banco de dados: `sistema`
---
-
--- --------------------------------------------------------
-
---
--- Estrutura para tabela `account`
---
-
+-- 2. Contas dos vendedores: estrutura mantida do projeto.
 CREATE TABLE `account` (
-  `id` int(11) NOT NULL,
-  `username` varchar(255) NOT NULL,
-  `password` varchar(255) NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+    `id` INT(11) NOT NULL AUTO_INCREMENT,
+    `username` VARCHAR(255) NOT NULL,
+    `password` VARCHAR(255) NOT NULL,
+    PRIMARY KEY (`id`)
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_general_ci;
 
--- --------------------------------------------------------
-
---
--- Estrutura para tabela `categoria`
---
-
+-- 3. Categorias: continuam opcionais para os produtos.
 CREATE TABLE `categoria` (
-  `categoria_id` int(11) NOT NULL,
-  `categoria` varchar(255) NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+    `categoria_id` INT(11) NOT NULL AUTO_INCREMENT,
+    `categoria` VARCHAR(255) NOT NULL,
+    PRIMARY KEY (`categoria_id`)
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_general_ci;
 
--- --------------------------------------------------------
-
---
--- Estrutura para tabela `prod`
---
-
+-- 4. Produtos: categoria opcional e vendedor obrigatorio.
 CREATE TABLE `prod` (
-  `id` int(11) NOT NULL,
-  `nome` varchar(255) NOT NULL,
-  `preco` decimal(10,2) NOT NULL,
-  `categoria_id` int(11) DEFAULT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+    `id` INT(11) NOT NULL AUTO_INCREMENT,
+    `nome` VARCHAR(255) NOT NULL,
+    `preco` DECIMAL(10,2) NOT NULL,
+    `categoria_id` INT(11) DEFAULT NULL,
+    `vendedor_id` INT(11) NOT NULL,
 
---
--- Índices para tabelas despejadas
---
+    PRIMARY KEY (`id`),
+    KEY `fk_prod_categoria` (`categoria_id`),
+    KEY `idx_prod_vendedor` (`vendedor_id`),
 
---
--- Índices de tabela `account`
---
-ALTER TABLE `account`
-  ADD PRIMARY KEY (`id`);
+    -- Excluir categoria nao exclui produtos: desvincula categoria.
+    CONSTRAINT `fk_prod_categoria`
+        FOREIGN KEY (`categoria_id`)
+        REFERENCES `categoria` (`categoria_id`)
+        ON DELETE SET NULL,
 
---
--- Índices de tabela `categoria`
---
-ALTER TABLE `categoria`
-  ADD PRIMARY KEY (`categoria_id`);
+    -- Excluir vendedor com produtos associados e impedido.
+    CONSTRAINT `fk_prod_vendedor`
+        FOREIGN KEY (`vendedor_id`)
+        REFERENCES `account` (`id`)
+        ON UPDATE CASCADE
+        ON DELETE RESTRICT
+) ENGINE=InnoDB
+  DEFAULT CHARSET=utf8mb4
+  COLLATE=utf8mb4_general_ci;
 
---
--- Índices de tabela `prod`
---
-ALTER TABLE `prod`
-  ADD PRIMARY KEY (`id`),
-  ADD KEY `fk_prod_categoria` (`categoria_id`);
-
---
--- AUTO_INCREMENT para tabelas despejadas
---
-
---
--- AUTO_INCREMENT de tabela `account`
---
-ALTER TABLE `account`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT de tabela `categoria`
---
-ALTER TABLE `categoria`
-  MODIFY `categoria_id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- AUTO_INCREMENT de tabela `prod`
---
-ALTER TABLE `prod`
-  MODIFY `id` int(11) NOT NULL AUTO_INCREMENT;
-
---
--- Restrições para tabelas despejadas
---
-
---
--- Restrições para tabelas `prod`
---
-ALTER TABLE `prod`
-  ADD CONSTRAINT `fk_prod_categoria` FOREIGN KEY (`categoria_id`) REFERENCES `categoria` (`categoria_id`) ON DELETE SET NULL;
-COMMIT;
-
-/*!40101 SET CHARACTER_SET_CLIENT=@OLD_CHARACTER_SET_CLIENT */;
-/*!40101 SET CHARACTER_SET_RESULTS=@OLD_CHARACTER_SET_RESULTS */;
-/*!40101 SET COLLATION_CONNECTION=@OLD_COLLATION_CONNECTION */;
+-- 5. Conferencia da estrutura recem-criada.
+SHOW TABLES;
+SHOW CREATE TABLE `prod`;

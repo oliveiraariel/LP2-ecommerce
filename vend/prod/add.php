@@ -3,6 +3,17 @@ include("../config.inc.php");
 include("../session.php");
 validaSessao();
 
+// O vendedor e identificado somente pela sessao autenticada.
+$vendedor_id = filter_var(
+    $_SESSION["CONTA_ID"],
+    FILTER_VALIDATE_INT,
+    ["options" => ["min_range" => 1]]
+);
+if ($vendedor_id === false) {
+    header("Location: /sistema/vend/login.php");
+    exit;
+}
+
 if ($_SERVER["REQUEST_METHOD"] == "POST") {
     $nome = trim($_POST["nome"] ?? "");
     $preco = trim($_POST["preco"] ?? "");
@@ -14,11 +25,11 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             $erro = "Categoria inválida";
         }
     }
-    if (!$nome){
+    if (!$nome) {
         $erro = "Nome Vazio";
-    }else if(!$preco){
+    } else if (!$preco) {
         $erro = "Preco Vazio";
-    }else{
+    } else {
         $link = mysqli_connect("localhost", "root", "", "sistema");
         if ($categoria_id !== null && $categoria_id !== false) {
             $stmt = mysqli_prepare($link, "SELECT categoria_id FROM categoria WHERE categoria_id = ?");
@@ -27,11 +38,13 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
             if (!mysqli_stmt_get_result($stmt)->fetch_assoc()) {
                 $erro = "Categoria inválida";
             }
+            mysqli_stmt_close($stmt);
         }
         if (!isset($erro)) {
-            $stmt = mysqli_prepare($link, "INSERT INTO prod (nome, preco, categoria_id) VALUES (?, ?, ?)");
-            mysqli_stmt_bind_param($stmt, "sdi", $nome, $preco, $categoria_id);
+            $stmt = mysqli_prepare($link, "INSERT INTO prod (nome, preco, categoria_id, vendedor_id) VALUES (?, ?, ?, ?)");
+            mysqli_stmt_bind_param($stmt, "sdii", $nome, $preco, $categoria_id, $vendedor_id);
             mysqli_stmt_execute($stmt);
+            mysqli_stmt_close($stmt);
             header("Location: /sistema/vend/prod/");
             exit;
         }
@@ -41,17 +54,16 @@ if ($_SERVER["REQUEST_METHOD"] == "POST") {
 $link = mysqli_connect("localhost", "root", "", "sistema");
 $categorias = mysqli_query($link, "SELECT categoria_id, categoria FROM categoria ORDER BY categoria");
 
-
 include("../../layout/header.php");
-include("../menu.php")
+include("../menu.php");
 ?>
 
 <br><br>Adicionar um produto<br><br>
 
 <?php
-if(isset($erro)){
+if (isset($erro)) {
     echo "<span style=\"color:red; font-style: italic;\">";
-    echo $erro;
+    echo htmlspecialchars($erro, ENT_QUOTES, "UTF-8");
     echo "</span>";
 }
 ?>
@@ -83,7 +95,7 @@ if(isset($erro)){
             </td>
         </tr>
         <tr>
-            
+
         </tr>
     </table>
 </form>
