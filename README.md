@@ -8,7 +8,7 @@ Aplicação web simples de comércio eletrônico feita com **PHP procedural, HTM
 
 ### Área do comprador (`comp/`)
 
-- Listagem de produtos com nome, preço e categoria.
+- Listagem de produtos de todos os vendedores, com nome, preço e categoria.
 - Pesquisa por **nome do produto**, por **categoria** ou pelos **dois critérios simultaneamente**.
 - Opção de visualizar todos os produtos quando nenhum filtro é informado.
 - Exibição de produtos sem categoria como **Sem categoria**.
@@ -17,7 +17,8 @@ Aplicação web simples de comércio eletrônico feita com **PHP procedural, HTM
 ### Área do vendedor (`vend/`)
 
 - Login, validação de sessão e logout.
-- Cadastro, listagem, edição e exclusão de produtos.
+- Cadastro, listagem, edição e exclusão exclusivamente dos produtos do vendedor autenticado.
+- Associação automática de cada novo produto à conta autenticada; acesso a produtos de terceiros bloqueado no backend.
 - Cadastro, listagem, edição e exclusão de categorias.
 - Seleção opcional de categoria ao cadastrar ou editar produtos.
 - Exibição da categoria associada aos produtos na listagem administrativa.
@@ -31,7 +32,9 @@ sistema/
 ├── AGENTS.md                  # Regras e orientações para agentes de IA
 ├── README.md                  # Documentação do projeto
 ├── banco/
-│   └── sistema_estrutura.sql # Estrutura das tabelas, sem dados de contas
+│   ├── 04_migracao_vendedor_obrigatorio.sql # Migração do esquema anterior
+│   ├── 05_criacao_completa_sistema.sql     # Instalação nova
+│   └── sistema_estrutura.sql             # Estrutura atual (mesmo conteúdo da criação completa)
 ├── comp/
 │   ├── carrinho.php           # Carrinho de compras
 │   ├── config.inc.php
@@ -47,7 +50,7 @@ sistema/
 │   │   ├── upd.php            # Edição
 │   │   └── del.php            # Exclusão com confirmação
 │   ├── prod/
-│   │   ├── index.php          # Produtos e suas categorias
+│   │   ├── index.php          # Produtos do vendedor e suas categorias
 │   │   ├── add.php            # Cadastro com categoria opcional
 │   │   ├── upd.php            # Edição com categoria opcional
 │   │   └── del.php            # Exclusão de produtos
@@ -68,9 +71,13 @@ A estrutura está documentada em [`banco/sistema_estrutura.sql`](banco/sistema_e
 | --- | --- | --- |
 | `account` | `id`, `username`, `password` | Autenticação do vendedor |
 | `categoria` | `categoria_id`, `categoria` | Categorias de produtos |
-| `prod` | `id`, `nome`, `preco`, `categoria_id` | Produtos cadastrados |
+| `prod` | `id`, `nome`, `preco`, `categoria_id`, `vendedor_id` | Produtos vinculados ao vendedor |
 
-### Relacionamento
+### Relacionamentos
+
+- `prod.vendedor_id` é obrigatório (`NOT NULL`) e referencia `account.id` pela chave estrangeira `fk_prod_vendedor` (1:N).
+- O índice `idx_prod_vendedor` auxilia as consultas por vendedor. A chave estrangeira usa `ON UPDATE CASCADE` e `ON DELETE RESTRICT`.
+- As categorias são compartilhadas entre vendedores.
 
 - `prod.categoria_id` é uma chave estrangeira para `categoria.categoria_id`.
 - A categoria é **opcional**: `prod.categoria_id` aceita `NULL`.
@@ -86,7 +93,9 @@ Não foi introduzida regra de unicidade para os nomes das categorias, pois ela n
 
 1. Instale ou inicie o XAMPP com Apache e MySQL/MariaDB.
 2. Disponibilize o projeto em `htdocs/sistema` ou em um link simbólico equivalente acessível pelo Apache.
-3. Prepare o banco `sistema` com as três tabelas indicadas na estrutura SQL e os dados locais necessários ao login.
+3. Para instalação nova, execute apenas um dos scripts `banco/05_criacao_completa_sistema.sql` ou `banco/sistema_estrutura.sql` em uma instância MariaDB sem o banco `sistema`. Ambos criam o mesmo banco e suas tabelas, sem dados.
+   - Para um banco anterior que já possui categorias e ainda não possui `vendedor_id`, faça backup e execute uma única vez `banco/04_migracao_vendedor_obrigatorio.sql`. **A migração exclui permanentemente todos os produtos existentes**, mas preserva as contas e categorias. Não execute em banco já migrado.
+   - Cadastre localmente as contas necessárias ao login, usando a função `PASSWORD()` do MariaDB, conforme a autenticação acadêmica vigente. Não publique credenciais.
 4. Confira os parâmetros de conexão MySQLi nos arquivos PHP conforme seu ambiente. A aplicação acadêmica usa o nome de banco `sistema` diretamente nas conexões.
 5. Abra **http://localhost/sistema/**.
 
@@ -108,7 +117,11 @@ As modificações foram realizadas de forma incremental:
 4. **Pesquisa do comprador:** busca por nome, categoria ou ambos e exibição da categoria dos produtos.
 5. **Correção visual:** ajuste da ordem de exibição das células de preço e categoria na tabela administrativa.
 
-A implementação preservou o estilo procedural e os fluxos preexistentes de autenticação e carrinho.
+A implementação das categorias preservou o estilo procedural e os fluxos então existentes de autenticação e carrinho.
+
+## Implementação multivendedor
+
+A autenticação utiliza consultas preparadas e registra o ID efetivamente autenticado em `$_SESSION["CONTA_ID"]`, regenerando o identificador da sessão. O cadastro obtém o vendedor a partir da sessão, não do formulário. A listagem filtra por `vendedor_id`; a leitura para edição/exclusão e as operações de alteração e exclusão exigem simultaneamente o ID do produto e o ID do vendedor. O catálogo do comprador permanece geral.
 
 ## Validação e limites
 
@@ -118,44 +131,19 @@ Durante o desenvolvimento, foram relatadas as seguintes verificações:
 - `git diff --check` sem problemas de whitespace nos arquivos rastreados.
 - Testes manuais no navegador e correção de um problema observado na ordenação visual das colunas da listagem administrativa.
 
+Na entrega multivendedor, o responsável relatou funcionamento local após a atualização do banco; o commit foi publicado após `git diff --cached --check` sem saída. Não há registro de uma suíte automatizada de integração.
+
+Para validar o isolamento, em banco de testes, utilize duas contas distintas: cadastre produtos em ambas, confira as listagens, tente editar e excluir produtos alheios alterando o ID na URL e verifique o catálogo geral do comprador. Confirme também as restrições da chave estrangeira.
+
+A autenticação com `PASSWORD()` e o carrinho original são legados acadêmicos, não uma garantia de segurança para produção. A compatibilidade da autenticação requer MariaDB com essa função disponível.
+
 Essas verificações não substituem uma suíte automatizada de integração. Para novas mudanças, repetir os testes de cadastro/edição/exclusão de categorias, produtos com e sem categoria, busca combinada, login e carrinho em ambiente isolado.
 
 ## Versionamento e preservação
 
 A versão inicial do projeto é identificada pelo commit `03e3a8242bf018e514dea207e6f2a53cec188b00`.
 
-As funcionalidades de categorias foram desenvolvidas na branch `feat/categorias`. A integração à `main` deve ocorrer somente após revisão e autorização do responsável, mantendo a versão original recuperável por commit ou tag. A exclusão da branch de desenvolvimento, quando autorizada, deve ocorrer apenas depois da confirmação do merge e da atualização local.
+As funcionalidades de categorias foram desenvolvidas na branch `feat/categorias` e estão presentes na `main`. A implementação multivendedor foi publicada na `main` no commit `70766e0` (26/11/2026), preservando o histórico anterior. Não há número de versão semântica definido para essa entrega. A exclusão de branches depende de autorização do responsável.
 
 As regras para trabalhos posteriores e para agentes de IA estão em [`AGENTS.md`](AGENTS.md).
 
-## Funcionalidade multivendedor
-
-O sistema permite que múltiplos vendedores utilizem a mesma aplicação,
-mantendo o gerenciamento individualizado de seus produtos.
-
-### Regras de negócio
-
-- Cada produto pertence obrigatoriamente a um vendedor.
-- O vendedor visualiza somente seus próprios produtos na área administrativa.
-- O cadastro associa automaticamente o produto ao vendedor autenticado.
-- A edição e a exclusão são restritas ao proprietário do produto.
-- As restrições são aplicadas no backend PHP e nas consultas SQL.
-- Os compradores podem visualizar os produtos de todos os vendedores.
-- As categorias permanecem compartilhadas entre os vendedores.
-
-### Banco de dados
-
-A tabela `prod` possui a coluna obrigatória `vendedor_id`,
-referenciando a chave primária `id` da tabela `account`.
-
-O relacionamento entre vendedor e produto é de 1:N.
-
-### Scripts SQL
-
-- `banco/04_migracao_vendedor_obrigatorio.sql`: migração do banco anterior.
-- `banco/05_criacao_completa_sistema.sql`: criação completa do banco.
-- `banco/sistema_estrutura.sql`: estrutura atualizada do banco.
-
-ATENÇÃO: o script de migração exclui os produtos anteriormente
-cadastrados, preservando as contas e categorias. Faça um backup
-antes de executá-lo.
