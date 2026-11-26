@@ -6,14 +6,14 @@ Este repositório contém um e-commerce acadêmico desenvolvido na disciplina de
 
 O sistema possui área do comprador (`comp/`) e área do vendedor (`vend/`), com autenticação do vendedor, CRUD de produtos, carrinho e pesquisa.
 
-**A implementação das categorias foi concluída na cópia de trabalho da branch `feat/categorias`**, incluindo:
+**A implementação das categorias está presente na branch `main`**, incluindo:
 - CRUD de categorias em `vend/categoria/`;
 - associação opcional de categoria aos produtos no cadastro e na edição;
 - nome da categoria nas listagens de produtos usando `LEFT JOIN`;
 - pesquisa do comprador por nome, categoria ou ambos;
 - correção visual das colunas da listagem administrativa.
 
-A integração dessa implementação à `main` é uma **operação de versionamento separada**, sujeita à confirmação de que todos os arquivos locais foram commitados e enviados ao repositório remoto. Não confundir documentação atualizada com código PHP já publicado no GitHub.
+A implementação multivendedor também está publicada na `main`, no commit `70766e0` (26/11/2026). Cada produto tem vendedor obrigatório; o gerenciamento administrativo é restrito ao proprietário, enquanto o comprador consulta o catálogo geral. Não presumir que outras cópias locais estejam sincronizadas.
 
 Consulte o `README.md`, `banco/sistema_estrutura.sql` e os arquivos PHP relevantes antes de trabalhar. Em caso de divergência entre documentação e código, verifique o estado real do checkout e informe a inconsistência.
 
@@ -33,8 +33,7 @@ As regras aplicam-se ao OpenClaw, Adaptive AI Orchestrator, agentes especializad
 ## 3. Política de branches e publicação
 
 - O commit inicial `03e3a8242bf018e514dea207e6f2a53cec188b00` identifica a versão original, recuperável pelo histórico Git; preservar essa referência e, na integração autorizada, registrar uma tag para facilitar sua recuperação.
-- A implementação das categorias foi desenvolvida em `feat/categorias`. Até a integração, manter novas alterações dessa entrega nessa branch, sem sobrescrever a `main`.
-- O responsável **autorizou preparar a integração da implementação concluída à `main`**, mas isso não autoriza ignorar verificações: primeiro confirmar arquivos locais, commits, sincronização com `origin/feat/categorias` e mudanças pendentes.
+- A implementação das categorias foi desenvolvida em `feat/categorias` e já está presente na `main`; a implementação multivendedor foi publicada no commit `70766e0`. Para novas alterações, confirmar arquivos locais, branch ativa, sincronização com o remoto e mudanças pendentes.
 - Uma integração à `main` deve ser explícita e revisada, preferencialmente por merge ou Pull Request sem reescrita do histórico. Não criar merges nem publicar alterações adicionais não solicitadas.
 - Depois de confirmar que a `main` contém toda a entrega e que a versão original está preservada, a branch temporária poderá ser excluída **somente mediante autorização do responsável**. Não excluir outras branches por suposição.
 - Para novos desenvolvimentos, criar uma branch própria quando apropriado. Não presumir que `feat/categorias` continuará existindo depois da entrega.
@@ -42,7 +41,11 @@ As regras aplicam-se ao OpenClaw, Adaptive AI Orchestrator, agentes especializad
 ## 4. Funcionalidades e regras do domínio
 
 - Categorias são cadastradas e mantidas na área do vendedor, reutilizando o padrão do CRUD de produtos.
-- A tabela `categoria` possui `categoria_id` e `categoria`; a tabela `prod` possui `id`, `nome`, `preco` e `categoria_id`.
+- A tabela `categoria` possui `categoria_id` e `categoria`; a tabela `prod` possui `id`, `nome`, `preco`, `categoria_id` e `vendedor_id`.
+- `prod.vendedor_id` é obrigatório e referencia `account.id` por `fk_prod_vendedor`, com `ON UPDATE CASCADE` e `ON DELETE RESTRICT`; o índice é `idx_prod_vendedor`.
+- Obter o vendedor exclusivamente de `$_SESSION["CONTA_ID"]`, que deve representar o ID efetivamente autenticado. Nunca confiar em um ID de vendedor recebido do cliente.
+- Listar somente os produtos do vendedor autenticado; selecionar, atualizar e excluir produtos administrativos com filtro simultâneo por ID do produto e vendedor. Preservar o catálogo geral do comprador.
+- As categorias são compartilhadas; excluir uma categoria pode desvincular produtos de diferentes vendedores.
 - `prod.categoria_id` é opcional (`NULL`) e referencia `categoria.categoria_id`.
 - A chave estrangeira possui `ON DELETE SET NULL`: excluir uma categoria **não exclui** produtos associados.
 - Os formulários de cadastro e edição de produtos oferecem a opção **Sem categoria**.
@@ -51,7 +54,7 @@ As regras aplicam-se ao OpenClaw, Adaptive AI Orchestrator, agentes especializad
 - Não adicionar restrição de nomes únicos de categorias sem novo requisito ou decisão explícita.
 - Manter intactos os fluxos originais de login e carrinho quando a tarefa não envolver essas funcionalidades.
 
-O esquema versionado está em `banco/sistema_estrutura.sql` e **não contém os dados de produção**.
+O esquema versionado está em `banco/sistema_estrutura.sql` e **não contém os dados de produção**. `banco/05_criacao_completa_sistema.sql` possui a mesma estrutura de instalação nova. `banco/04_migracao_vendedor_obrigatorio.sql` destina-se exclusivamente ao esquema anterior com categorias e sem `vendedor_id`, exclui todos os produtos e preserva contas e categorias. Exigir backup e autorização explícita antes de executar a migração; nunca reaplicá-la a um banco já migrado.
 
 ## 5. Procedimento de trabalho
 
@@ -68,7 +71,9 @@ O Adaptive pode selecionar skills e executar em `--single-unit` ou `--multi-agen
 
 Para mudanças funcionais, quando aplicáveis, verificar:
 
-- Login, validação de sessão e logout do vendedor.
+- Login, validação de sessão e logout do vendedor, incluindo a identificação correta da conta e a regeneração da sessão.
+- Testar duas contas distintas: cadastro associado ao proprietário, listagem isolada, tentativa de edição/exclusão de produto alheio por URL e catálogo geral do comprador.
+- Conferir a obrigatoriedade do vendedor e a integridade referencial no banco de testes.
 - Cadastro, listagem, edição e exclusão de produtos e categorias.
 - Associação e alteração da categoria de um produto, inclusive **Sem categoria**.
 - Exclusão de categoria mantendo os produtos e anulando o vínculo.
